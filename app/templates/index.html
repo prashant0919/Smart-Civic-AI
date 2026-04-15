@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Civic AI — Intelligent Complaint Platform</title>
+    <meta name="description" content="AI-powered civic complaint analysis with vision intelligence, priority scoring, and automated municipal reporting." />
+    <link rel="stylesheet" href="/static/styles.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+    <!-- ═══════════ HERO HEADER ═══════════ -->
+    <header class="hero" id="hero-header">
+        <div class="hero-text">
+            <p class="eyebrow">🏛️ AI-Powered Civic Intelligence</p>
+            <h1>Smart Civic AI</h1>
+            <p class="subtitle">
+                Submit civic complaints with text or voice. Our AI classifies issues, analyzes uploaded
+                image evidence via CLIP vision, scores priority intelligently, and generates formal municipal reports — all in seconds.
+            </p>
+        </div>
+        <div class="hero-stats">
+            <div class="stat-pill">
+                <span class="stat-number">{{ dashboard.total_complaints }}</span>
+                <span class="stat-label">Total Complaints</span>
+            </div>
+            <div class="stat-pill high">
+                <span class="stat-number">{{ dashboard.high_priority_count }}</span>
+                <span class="stat-label">High Priority</span>
+            </div>
+            <div class="stat-pill">
+                <span class="stat-number">🧠</span>
+                <span class="stat-label">CLIP Vision AI</span>
+            </div>
+            <div class="stat-pill">
+                <span class="stat-number">📊</span>
+                <span class="stat-label">Rule-Based Scoring</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- ═══════════ MAIN CONTENT ═══════════ -->
+    <main class="container">
+
+        <!-- ── FORM + RESULTS ROW ── -->
+        <div class="grid-2col">
+
+            <!-- SUBMIT FORM -->
+            <section class="card" id="submit-section">
+                <h2>📝 Submit a Complaint</h2>
+                <form method="post" action="/submit" enctype="multipart/form-data" id="complaint-form">
+                    <label for="area">Area / Ward</label>
+                    <select name="area" id="area" required>
+                        {% for a in areas %}
+                        <option value="{{ a }}">{{ a }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <label for="complaint_text">Complaint Description</label>
+                    <textarea
+                        name="complaint_text"
+                        id="complaint_text"
+                        rows="5"
+                        placeholder="Describe the civic issue clearly…"
+                        required
+                    ></textarea>
+
+                    <div class="voice-row">
+                        <button type="button" id="voiceBtn" class="btn-voice">🎤 Use Voice</button>
+                        <span id="voiceStatus" class="voice-status">Speech recognition ready</span>
+                    </div>
+
+                    <label for="repeated_reports">How many times has this been reported?</label>
+                    <input type="number" min="0" max="10" value="0" id="repeated_reports" name="repeated_reports" />
+
+                    <label for="image_file">Upload Evidence (optional)</label>
+                    <input type="file" id="image_file" name="image_file" accept="image/*" />
+
+                    <button class="btn-primary" type="submit" id="submit-btn">🔍 Analyze Complaint</button>
+                </form>
+            </section>
+
+            <!-- LATEST ANALYSIS RESULT -->
+            <section class="card" id="result-section">
+                <h2>📊 Latest Analysis</h2>
+                {% if result %}
+                <div class="result-metrics">
+                    <div class="metric" id="metric-id">
+                        <span class="metric-label">Complaint ID</span>
+                        <span class="metric-value">{{ result.complaint_id }}</span>
+                    </div>
+                    <div class="metric" id="metric-issue">
+                        <span class="metric-label">Issue Category</span>
+                        <span class="metric-value">{{ result.issue_label }}</span>
+                        <span class="metric-sub">Confidence: {{ "%.0f"|format(result.issue_confidence * 100) }}%</span>
+                    </div>
+                    <div class="metric priority-{{ result.priority_label|lower }}" id="metric-priority">
+                        <span class="metric-label">Priority</span>
+                        <span class="metric-value">{{ result.priority_label }}</span>
+                        <span class="metric-sub">Score: {{ result.priority_score }}</span>
+                    </div>
+                    <div class="metric" id="metric-keywords">
+                        <span class="metric-label">Matched Keywords</span>
+                        <span class="metric-value small">{{ result.matched_terms | join(', ') if result.matched_terms else 'No strong keyword match' }}</span>
+                    </div>
+                </div>
+
+                {% if result.vision_description %}
+                <div class="info-box vision-box" id="vision-result">
+                    <h3>🧠 Vision AI Analysis</h3>
+                    <p>{{ result.vision_description }}</p>
+                    {% if result.vision_verified %}
+                    <span class="badge badge-green">✓ Vision Verified</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                {% if result.image_filename %}
+                <div class="evidence-box" id="evidence-display">
+                    <h3>📷 Uploaded Evidence</h3>
+                    <img src="/uploads/{{ result.image_filename }}" alt="Complaint evidence" class="evidence-img" />
+                </div>
+                {% endif %}
+
+                <div class="info-box" id="priority-reasons">
+                    <h3>⚖️ Why This Priority Was Assigned</h3>
+                    <ul>
+                        {% for reason in result.priority_reasons %}
+                        <li>{{ reason }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+
+                <div class="info-box report-box" id="formal-report">
+                    <h3>📋 Formal Municipal Report</h3>
+                    <p>{{ result.formal_report }}</p>
+                </div>
+                {% else %}
+                <div class="empty-state">
+                    <p>Submit a complaint to see AI-powered classification, priority scoring, vision analysis, and an auto-generated report.</p>
+                </div>
+                {% endif %}
+            </section>
+        </div>
+
+        <!-- ── DASHBOARD CHARTS ── -->
+        <section class="card wide" id="dashboard-section">
+            <h2>📈 Dashboard</h2>
+            <div class="chart-grid">
+                <div class="chart-card" id="chart-issue-wrap">
+                    <h3>Complaints by Issue</h3>
+                    <canvas id="issueChart"></canvas>
+                </div>
+                <div class="chart-card" id="chart-priority-wrap">
+                    <h3>Priority Distribution</h3>
+                    <canvas id="priorityChart"></canvas>
+                </div>
+                <div class="chart-card" id="chart-area-wrap">
+                    <h3>Complaints by Area</h3>
+                    <canvas id="areaChart"></canvas>
+                </div>
+                <div class="chart-card" id="chart-timeline-wrap">
+                    <h3>Complaint Timeline</h3>
+                    <canvas id="timelineChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── RECENT COMPLAINTS TABLE ── -->
+        <section class="card wide" id="recent-section">
+            <h2>📋 Recent Complaints</h2>
+            <div class="table-wrap">
+                <table id="complaints-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Time</th>
+                            <th>Area</th>
+                            <th>Issue</th>
+                            <th>Priority</th>
+                            <th>Repeated</th>
+                            <th>Evidence</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in recent_records %}
+                        <tr>
+                            <td>{{ row.complaint_id }}</td>
+                            <td>{{ row.submitted_at }}</td>
+                            <td>{{ row.area }}</td>
+                            <td>{{ row.issue_label }}</td>
+                            <td>
+                                <span class="badge badge-{{ row.priority_label|lower }}">{{ row.priority_label }}</span>
+                            </td>
+                            <td>{{ row.repeated_reports }}</td>
+                            <td>
+                                {% if row.image_filename %}
+                                <a href="/uploads/{{ row.image_filename }}" target="_blank" class="evidence-link">View</a>
+                                {% else %}
+                                <span class="muted">None</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ═══════════ FOOTER ═══════════ -->
+    <footer id="site-footer">
+        <p>Smart Civic AI &mdash; Built with FastAPI, CLIP Vision AI &amp; Rule-Based Intelligence</p>
+    </footer>
+
+    <!-- ═══════════ SCRIPTS ═══════════ -->
+    <script>
+        /* ── Chart.js Dashboard ── */
+        const chartData = {{ chart_data_json | safe }};
+        const palette = [
+            '#6366f1','#8b5cf6','#a855f7','#ec4899','#f43f5e',
+            '#f97316','#eab308','#22c55e','#14b8a6','#06b6d4'
+        ];
+
+        new Chart(document.getElementById("issueChart"), {
+            type: "bar",
+            data: {
+                labels: chartData.issue_labels,
+                datasets: [{
+                    label: "Complaints",
+                    data: chartData.issue_counts,
+                    backgroundColor: palette,
+                    borderRadius: 6
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+
+        new Chart(document.getElementById("priorityChart"), {
+            type: "doughnut",
+            data: {
+                labels: chartData.priority_labels,
+                datasets: [{
+                    data: chartData.priority_counts,
+                    backgroundColor: ['#22c55e','#eab308','#ef4444'],
+                    borderWidth: 0
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '55%' }
+        });
+
+        new Chart(document.getElementById("areaChart"), {
+            type: "bar",
+            data: {
+                labels: chartData.area_labels,
+                datasets: [{
+                    label: "Complaints",
+                    data: chartData.area_counts,
+                    backgroundColor: palette.slice().reverse(),
+                    borderRadius: 6
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+
+        new Chart(document.getElementById("timelineChart"), {
+            type: "line",
+            data: {
+                labels: chartData.timeline_labels,
+                datasets: [{
+                    label: "Complaints",
+                    data: chartData.timeline_counts,
+                    fill: true,
+                    tension: 0.4,
+                    borderColor: '#6366f1',
+                    backgroundColor: 'rgba(99,102,241,0.15)',
+                    pointBackgroundColor: '#6366f1'
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        /* ── Voice Recognition ── */
+        const voiceBtn = document.getElementById("voiceBtn");
+        const voiceStatus = document.getElementById("voiceStatus");
+        const complaintText = document.getElementById("complaint_text");
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        if (SpeechRecognition) {
+            const recognition = new SpeechRecognition();
+            recognition.lang = "en-US";
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            voiceBtn.addEventListener("click", () => {
+                voiceStatus.textContent = "🔴 Listening…";
+                voiceBtn.classList.add("listening");
+                recognition.start();
+            });
+
+            recognition.addEventListener("result", (event) => {
+                const transcript = event.results[0][0].transcript;
+                complaintText.value = complaintText.value ? complaintText.value + " " + transcript : transcript;
+                voiceStatus.textContent = "✅ Voice captured";
+                voiceBtn.classList.remove("listening");
+            });
+
+            recognition.addEventListener("error", (event) => {
+                console.error("Speech recognition error:", event.error);
+                voiceStatus.textContent = "❌ Failed: " + event.error;
+                voiceBtn.classList.remove("listening");
+            });
+
+            recognition.addEventListener("end", () => {
+                if (voiceStatus.textContent === "🔴 Listening…") {
+                    voiceStatus.textContent = "Stopped";
+                }
+                voiceBtn.classList.remove("listening");
+            });
+        } else {
+            voiceBtn.disabled = true;
+            voiceStatus.textContent = "Speech recognition not supported in this browser.";
+        }
+    </script>
+
+</body>
+</html>

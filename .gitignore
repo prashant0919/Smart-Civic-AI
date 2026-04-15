@@ -1,0 +1,21 @@
+# Virtual environment
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Database
+data/*.db
+
+# Uploads
+app/uploads/*
+!app/uploads/.gitkeep
+
+# OS files
+.DS_Store
+
+# Streamlit (no longer used)
+streamlit_app.py
